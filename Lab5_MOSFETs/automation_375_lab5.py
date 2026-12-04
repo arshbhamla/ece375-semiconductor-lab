@@ -1,0 +1,166 @@
+import os
+import pyvisa
+import time
+import pandas as pd
+import threading
+import numpy
+
+
+
+# setup 
+ktbin = r"C:\Program Files\IVI Foundation\VISA\Win64\ktvisa\ktbin"
+iobin = r"C:\Program Files\Keysight\IO Libraries Suite\bin"
+os.add_dll_directory(ktbin)
+os.add_dll_directory(iobin)
+
+rm = pyvisa.ResourceManager(ktbin + r"\ktvisa32.dll")
+
+all_addresses = rm.list_resources()
+print(all_addresses)
+
+
+
+# connection parameters
+def connect(addr):
+    inst = rm.open_resource(addr)
+    inst.timeout = 20000            # ms
+    inst.read_termination = "\n"
+    inst.write_termination = "\n"
+    return inst
+
+
+
+
+# info about connections
+instrument_addresses = []
+instrument_ping_response = []
+instrument_names = []
+
+
+for addr in all_addresses:
+    try:
+        inst = rm.open_resource(addr)
+        instrument_addresses.append(addr)
+        query = inst.query("*IDN?").strip()
+        instrument_ping_response.append(query)
+        id_parts = query.split(",")
+        instrument_names.append(id_parts[1])
+        inst.close()
+    except pyvisa.errors.VisaIOError as e:
+        print(f"Failed to connect to {addr}: {e}")
+
+
+    
+
+
+for i in range(len(instrument_addresses)):
+    print("\nDevice Name: " + instrument_names[i] + "\nDevice Address: " + instrument_addresses[i] + "\n")
+
+
+
+
+
+
+# device map
+# this part has to be manually mapped using the device name and address provided above
+multimeter = connect(instrument_addresses[0])
+power_supply = connect(instrument_addresses[1])
+
+print(f"Multimeter: {multimeter}")
+print(f"Power Supply Unit: {power_supply}")
+
+
+
+
+
+# part 1 is Id vs Vds with a set Vgs
+Vg = 1 # should be greater than V_thres which is around .7V
+step_size = 5e-3 # 5mV step size
+Vds_max = 3
+Vds_min = 0
+points = int((Vds_max - Vds_min) / step_size)
+Vds = numpy.linspace(Vds_min, Vds_max, points + 1)
+
+Id_max = 20e-3
+Ig_max = 10e-3
+
+# channel 1 for V_GS
+# channel 2 for V_DS
+power_supply.write(f"INST:NSEL 1")
+power_supply.write(f"VOLT {Vg}")
+power_supply.write(f"CURR {Id_max}")
+
+power_supply.write(f"INST:NSEL 2")
+power_supply.write(f"VOLT 0")
+power_supply.write(f"CURR {Ig_max}")
+
+
+# data for pt 1
+multimeter_id_pt1 = []
+power_supply_vgs_pt1 = []
+power_supply_vds_pt1 = []
+
+
+for i in range(points):
+    vds_i = Vds[i]
+    vgs_i = Vg
+    power_supply_vds_pt1.append(vds_i)
+    power_supply_vgs_pt1.append(vgs_i)
+
+    power_supply.write(f"INST:NSEL 2")
+    power_supply.write(f"VOLT {Vds}")
+    power_supply.write("OUTP ON")
+
+    power_supply.write(f"INST:NSEL 1")
+    power_supply.write("OUTP ON")
+
+    time.sleep(0.01) # in seconds
+
+    id_i = multimeter.query(f"MEAS:CURR:DC?")
+    multimeter_id_pt1.append(id_i)
+    print(f"Vds = {vds_i}V\nVgs = {vgs_i}V\nId = {id_i*1e3}mA")
+
+    power_supply.write(f"INST:NSEL 1")
+    power_supply.write("OUTP OFF")
+    power_supply.write(f"INST:NSEL 2")
+    power_supply.write("OUTP OFF")
+
+    if float(id_i.strip()) > Id_max:
+        break
+
+    print("\n\n")
+    time.sleep(0.01)
+
+power_supply.write(f"INST:NSEL 1")
+power_supply.write(f"VOLT 0")
+
+power_supply.write(f"INST:NSEL 2")
+power_supply.write(f"VOLT 0")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+results_pt1 = {
+    "V_DS": power_supply_vgs_pt1,
+    "V_GS": power_supply_vds_pt1,
+    "I_D": multimeter_id_pt1
+} 
+
+results_pt1 = pd.DataFrame(results_pt1)
+
+results_pt1.to_csv("Lab5_MOSFETs/lab5_pt1_output.csv", index=False)
+
+print(results_pt1)
