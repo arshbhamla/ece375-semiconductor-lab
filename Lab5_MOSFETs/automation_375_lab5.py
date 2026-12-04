@@ -71,28 +71,40 @@ print(f"Power Supply Unit: {power_supply}")
 
 
 
+# general testing parameters
+Id_max = 20e-3
+Ig_max = 10e-3
+step_size = 5e-3 # 5mV step size
+
+
+# channel 1 for V_GS
+# channel 2 for V_DS
+power_supply.write(f"INST:NSEL 1")
+power_supply.write(f"VOLT 0")
+power_supply.write(f"CURR {Ig_max}")
+
+power_supply.write(f"INST:NSEL 2")
+power_supply.write(f"VOLT 0")
+power_supply.write(f"CURR {Id_max}")
+
+
+
 
 
 # part 1 is Id vs Vds with a set Vgs
 Vg = 1 # should be greater than V_thres which is around .7V
-step_size = 5e-3 # 5mV step size
 Vds_max = 3
 Vds_min = 0
 points = int((Vds_max - Vds_min) / step_size)
 Vds = numpy.linspace(Vds_min, Vds_max, points + 1)
 
-Id_max = 20e-3
-Ig_max = 10e-3
-
 # channel 1 for V_GS
 # channel 2 for V_DS
 power_supply.write(f"INST:NSEL 1")
 power_supply.write(f"VOLT {Vg}")
-power_supply.write(f"CURR {Id_max}")
 
 power_supply.write(f"INST:NSEL 2")
 power_supply.write(f"VOLT 0")
-power_supply.write(f"CURR {Ig_max}")
 
 
 # data for pt 1
@@ -108,7 +120,7 @@ for i in range(points):
     power_supply_vgs_pt1.append(vgs_i)
 
     power_supply.write(f"INST:NSEL 2")
-    power_supply.write(f"VOLT {Vds}")
+    power_supply.write(f"VOLT {vds_i}")
     power_supply.write("OUTP ON")
 
     power_supply.write(f"INST:NSEL 1")
@@ -141,9 +153,57 @@ power_supply.write(f"VOLT 0")
 
 
 
+# pt 2 is Vgs vs Id, not yet sure about Vds
+Vd = 0
+Vgs_max = 3
+Vgs_min = 0
+points = int((Vgs_max - Vgs_min) / step_size)
+Vgs = numpy.linspace(Vgs_min, Vgs_max, points + 1)
+
+# data for pt 1
+multimeter_id_pt2 = []
+power_supply_vgs_pt2 = []
+power_supply_vds_pt2 = []
+
+power_supply.write(f"INST:NSEL 2")
+power_supply.write(f"VOLT {Vd}")
 
 
+for i in range(points):
+    vds_i = Vd
+    vgs_i = Vgs[i]
+    power_supply_vds_pt2.append(vds_i)
+    power_supply_vgs_pt2.append(vgs_i)
 
+    power_supply.write(f"INST:NSEL 1")
+    power_supply.write(f"VOLT {vgs_i}")
+    power_supply.write("OUTP ON")
+
+    power_supply.write(f"INST:NSEL 2")
+    power_supply.write("OUTP ON")
+
+    time.sleep(0.01) # in seconds
+
+    id_i = multimeter.query(f"MEAS:CURR:DC?")
+    multimeter_id_pt2.append(id_i)
+    print(f"Vds = {vds_i}V\nVgs = {vgs_i}V\nId = {id_i*1e3}mA")
+
+    power_supply.write(f"INST:NSEL 1")
+    power_supply.write("OUTP OFF")
+    power_supply.write(f"INST:NSEL 2")
+    power_supply.write("OUTP OFF")
+
+    if float(id_i.strip()) > Id_max:
+        break
+
+    print("\n\n")
+    time.sleep(0.01)
+
+power_supply.write(f"INST:NSEL 1")
+power_supply.write(f"VOLT 0")
+
+power_supply.write(f"INST:NSEL 2")
+power_supply.write(f"VOLT 0")
 
 
 
@@ -158,9 +218,18 @@ results_pt1 = {
     "V_GS": power_supply_vds_pt1,
     "I_D": multimeter_id_pt1
 } 
+results_pt2 = {
+    "V_DS": power_supply_vgs_pt2,
+    "V_GS": power_supply_vds_pt2,
+    "I_D": multimeter_id_pt2
+} 
 
 results_pt1 = pd.DataFrame(results_pt1)
+results_pt2 = pd.DataFrame(results_pt2)
 
 results_pt1.to_csv("Lab5_MOSFETs/lab5_pt1_output.csv", index=False)
+results_pt2.to_csv("Lab5_MOSFETs/lab5_pt2_output.csv", index=False)
+
 
 print(results_pt1)
+print(results_pt2)
