@@ -1,0 +1,4 @@
+# LTspice generated simulation files
+Lab4_BJTs/*.log
+Lab4_BJTs/*.net
+Lab4_BJTs/*.raw
