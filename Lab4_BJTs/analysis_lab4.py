@@ -16,7 +16,7 @@ def df_from_csv(file_location):
 def calc_gain(Ib, Ic):
     return Ic / Ib
 
-def bjt_Ic_model(Vce, n, ln_Is, ln_beta_R):
+def bjt_Ic_model(Vce, n, ln_Is, ln_beta_R, Va):
     k = 8.617e-5 # eV / K
     T = 300 # K
     q = 1 # e
@@ -28,10 +28,9 @@ def bjt_Ic_model(Vce, n, ln_Is, ln_beta_R):
 
     Vbc = Vbe - Vce
 
-    return (
-        Is * np.expm1(Vbe / (n * Vt))
-        - (Is / beta_R) * np.expm1(Vbc / (n * Vt))
-    )
+    Ic = (Is * np.expm1(Vbe / (n * Vt)) - (Is / beta_R) * np.expm1(Vbc / (n * Vt)))
+
+    return Ic * (1 + Vce / Va)
 
 def ic_curve_fitting(dataframe, model):
     voltage = dataframe["Vce"]
@@ -41,10 +40,10 @@ def ic_curve_fitting(dataframe, model):
         model,
         voltage,
         current,
-        p0=[1.1, np.log(1e-18), np.log(1)],
+        p0=[1.1, np.log(1e-18), np.log(1), 50],
         bounds=(
-            [1, np.log(1e-30), np.log(0.01)],
-            [2, np.log(1e-5), np.log(10000)]
+            [1, np.log(1e-30), np.log(0.01), 1],
+            [2, np.log(1e-5), np.log(10000), 10000]
         ),
         maxfev=2000000
     )
@@ -87,10 +86,12 @@ def main():
     Is_fit = np.exp(popt[1])
     beta_R_fit = np.exp(popt[2])
     alpha_R_fit = beta_R_fit / (beta_R_fit + 1)
+    Va_fit = popt[3]
 
     print(f"\nn = {n_fit:.3f}")
     print(f"Is = {Is_fit:.6e} A")
-    print(f"Alpha_R = {alpha_R_fit:.6f}\n")
+    print(f"Alpha_R = {alpha_R_fit:.6f}")
+    print(f"Va = {Va_fit:.3f} V\n")
 
     data_spice = df_from_csv(spice_data_location)
     print(data_spice)
