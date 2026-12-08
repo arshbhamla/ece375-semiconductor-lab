@@ -107,7 +107,6 @@ def main():
     plt.ylabel("I_c [mA]")
     plt.title("Experimental vs. LTspice BJT I-V Curve")
     plt.legend()
-    plt.grid()
 
     Vce_calc = np.linspace(Vce.min(), Vce.max(), 300)
     Ic_calc = bjt_Ic_model(Vce_calc, *popt)
@@ -121,8 +120,15 @@ def main():
     plt.ylabel("I_c [mA]")
     plt.title("Experimental vs. LTspice BJT I-V Curve")
     plt.legend()
-    plt.grid()
+
+    simulated_results = pd.DataFrame({
+        "Vce (V)": Vce_calc,
+        "Ic (A)": Ic_calc,
+        "Ic (mA)": Ic_calc * 1e3
+    })
+    print(simulated_results)
+    simulated_results.to_csv("Lab4_BJTs/bjt_calculated_results.csv", index=False)
 
 
 main()
-plt.show()
+# plt.show()
