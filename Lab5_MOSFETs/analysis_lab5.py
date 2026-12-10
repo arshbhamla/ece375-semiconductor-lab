@@ -1,4 +1,3 @@
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -12,24 +11,24 @@ raw_data_location_pt2 = r"C:\Users\Public\Projects\375-labs\Lab5_MOSFETs\lab5_pt
 def df_from_csv(file_location):
     return pd.read_csv(file_location)
 
-def mosfet_subthreshold_model(Vgs, n, log_Is, Vth):
+def mosfet_subthreshold_model(Vgs, n, log_Is):
     k = 8.617e-5
     T = 300
     q = 1
     Vt = k*T / q
     Is = np.exp(log_Is)
 
-    return Is * (np.exp((Vgs - Vth) / (n * Vt)) - 1)
+    return Is * (np.exp((Vgs) / (n * Vt)) - 1)
 
 def curve_fitting(voltage, current, model):
     return curve_fit(
             model,
             voltage,
             current,
-            p0=[1.5, np.log(1e-18), 2.5], # n, log_Is, Vth
+            p0=[1.5, np.log(1e-18)], # n, log_Is
             bounds=(
-                [1, np.log(1e-30), 0],
-                [100, np.log(1e-5), 5]
+                [1, np.log(1e-30)],
+                [100, np.log(1e-5)]
             ),
             # sigma=current,
             # absolute_sigma=False,
@@ -73,7 +72,7 @@ def main():
 
     # curve fitting for pt 2
     popt_pt2, pcov_pt2 = curve_fitting(Vgs_pt2, Id_pt2, mosfet_subthreshold_model)
-    print(f"\nParameters: n = {popt_pt2[0]}, Is = {np.exp(popt_pt2[1])}A, Vth = {popt_pt2[2]}V")
+    print(f"\nParameters: n = {round(popt_pt2[0], 3)}\nIs = {round(float(np.exp(popt_pt2[1]))*1e13,3)} * 10^-13 A\n")
 
 
 main()
