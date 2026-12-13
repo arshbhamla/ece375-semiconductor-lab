@@ -38,6 +38,9 @@ def curve_fitting(voltage, current, model):
             maxfev=2000000
         )
 
+def flicker_noise(freq):
+    return 5.9737 / freq
+
 def main():
     data_pt1 = df_from_csv(raw_data_location_pt1)
     data_pt2 = df_from_csv(raw_data_location_pt2)
@@ -111,6 +114,24 @@ def main():
     plt.title(f"Lab 5 MOSFET pt 2 experimental vs spice [Vds = {Vds_pt2.iloc[0]}]")
     plt.legend()
 
+    # noise calculations
+    
+    noise_freq = np.linspace(10e3, 100e3+1, num=5000)
+    noise_val = np.array([])
+    for i in range(len(noise_freq)):
+        freq = noise_freq[i]
+        noise_calc = 1.1 + 0.69 + flicker_noise(freq)
+        noise_val = np.append(noise_val, noise_calc)
+
+    # print(noise_freq)
+    # print(noise_val)
+
+    plt.figure()
+    plt.plot(noise_freq, noise_val)
+    plt.xlabel("Frequency [Hz]")
+    plt.ylabel("Current RMS [mA]")
+    plt.title("Lab 5 MOSFET Current Plot")
+
 
 main()
-# plt.show()
+plt.show()
